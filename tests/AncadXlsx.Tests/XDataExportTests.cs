@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using AncadXlsx.AutoCAD;
 using ClosedXML.Excel;
@@ -14,28 +15,10 @@ public class XDataExportTests
     public void ExportsXDataThroughAWorkbookTemplateAndCopiesMixedReferences()
     {
         using var dir = new TempDir();
-        var template = SaveTemplate(dir.File("template.xlsx"), wb =>
-        {
-            var sheet = wb.AddWorksheet("XDATA");
-            sheet.Cell("B1").Value = "Power";
-            sheet.Cell("C1").Value = "Total";
-            sheet.Cell("D1").Value = "Name";
-            sheet.Cell("A2").Value = "<zquery source=\"Entities\" filter=\"InSpec = true\" sort=\"Power ASC\">";
-            sheet.Cell("B2").Value = "Power";
-            sheet.Cell("B2").Style.NumberFormat.Format = "0.00";
-            sheet.Cell("C2").FormulaA1 = "SUM($B$2:B2)";
-            sheet.Cell("D2").Value = "NMO_Name";
-            sheet.Cell("E2").Value = "</zquery>";
-            sheet.Row(2).Height = 24;
-            var settings = wb.AddWorksheet("<workbook>SET");
-            settings.Cell("A1").Value = "suffix";
-            settings.Cell("B1").Value = "_xdata";
-            settings.Cell("A2").Value = "delete";
-            settings.Cell("B2").Value = "<workbook>SET";
-        });
+        var template = Path.Combine(ExamplesDirectory(), "templates", "xdata-report.xlsx");
 
         var result = new WorkbookCheck().Export(
-            new[] { Device("1", 7.5, "Розетка"), Device("2", 2.5, "Щит"), Device("3", 9, "Выключатель", inSpec: false) },
+            new[] { Device("1", 7.5, "Socket"), Device("2", 2.5, "Panel"), Device("3", 9, "Switch", inSpec: false) },
             template, dir.File("drawing.xlsx"));
 
         Assert.Empty(result.Warnings);
@@ -43,8 +26,8 @@ public class XDataExportTests
         Assert.Equal(dir.File("drawing_xdata.xlsx"), result.OutputFilePath);
         using var wb = Open(result.OutputFilePath!);
         var report = wb.Worksheet("XDATA");
-        Assert.Equal("Щит", report.Cell("D2").GetText());
-        Assert.Equal("Розетка", report.Cell("D3").GetText());
+        Assert.Equal("Panel", report.Cell("D2").GetText());
+        Assert.Equal("Socket", report.Cell("D3").GetText());
         Assert.Equal(2.5d, report.Cell("B2").GetDouble());
         Assert.Equal(7.5d, report.Cell("B3").GetDouble());
         Assert.Equal("SUM($B$2:B2)", report.Cell("C2").FormulaA1);
